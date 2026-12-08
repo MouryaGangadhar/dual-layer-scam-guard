@@ -13,25 +13,93 @@ from scam_guard.config import get_project_root, get_settings
 from scam_guard.monitoring.db import PredictionLog, TransactionHistoryRecord, TransactionRecord, dispose_engines, get_session
 
 
-@pytest.fixture()
-def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def _prepare_isolated_registry(reg_dir: Path) -> Any:
+    """Provision isolated v1.0.0 + candidate test bundles from trained artifacts."""
+    import json
     import shutil
 
+    from scam_guard.features.transformer import FEATURE_NAMES
+    from scam_guard.lifecycle.bundle import create_immutable_bundle
+    from scam_guard.lifecycle.registry import ModelLifecycleManager
+
+    root = get_project_root()
+    host_bundles = root / "artifacts" / "registry" / "bundles"
+    if host_bundles.exists():
+        shutil.copytree(host_bundles, reg_dir / "bundles", dirs_exist_ok=True)
+
+    mgr = ModelLifecycleManager(registry_dir=reg_dir, root_dir=root)
+    mgr.ensure_initialized()
+
+    art = root / "artifacts"
+    meta = json.loads((art / "feature_metadata.json").read_text(encoding="utf-8"))
+    eval_path = art / "evaluation_report.json"
+    eval_rep = json.loads(eval_path.read_text(encoding="utf-8")) if eval_path.exists() else {}
+
+    candidate_specs = [
+        (
+            "v2.0.0-conservative-d",
+            "D_conservative_additive",
+            "D_conservative_additive:p7d-frozen-v1",
+            {
+                "manual_review_ratio": 0.70,
+                "iso_support_threshold": 0.62,
+                "iso_extreme_threshold": 0.92,
+                "mild_xgb_floor": 0.05,
+            },
+        ),
+        (
+            "v2.1.0-cost-e",
+            "E_cost_sensitive",
+            "E_cost_sensitive:p7d-frozen-v1",
+            {
+                "anomaly_uplift_scale": 0.06,
+                "iso_support_threshold": 0.70,
+                "min_block_prob_floor": 0.30,
+                "max_manual_review_rate": 0.015,
+                "max_false_block_budget": 0.02,
+            },
+        ),
+    ]
+    for ver, policy_name, policy_version, policy_params in candidate_specs:
+        cand_dir = mgr.bundles_dir / ver
+        if not (cand_dir / "manifest.json").exists():
+            create_immutable_bundle(
+                bundles_root=mgr.bundles_dir,
+                model_version=ver,
+                policy_name=policy_name,
+                policy_version=policy_version,
+                policy_params=policy_params,
+                xgb_raw_path=art / "xgb_raw.joblib",
+                xgb_calibrated_path=art / "xgb_calibrated.joblib",
+                anomaly_pipeline_path=art / "anomaly_pipeline.joblib",
+                evaluation_report_path=eval_path if eval_path.exists() else None,
+                feature_names=list(FEATURE_NAMES),
+                feature_schema_version="v1.0",
+                xgb_threshold=float(meta["xgb_threshold"]),
+                iso_threshold=float(meta["iso_threshold"]),
+                iso_score_low=float(meta["iso_score_low"]),
+                iso_score_high=float(meta["iso_score_high"]),
+                dataset_fingerprint={"dataset_type": "synthetic_upi", "raw_sha256": "ci-fixture"},
+                split_metadata=meta.get("split_counts", {"train": 31250, "val": 6250, "test": 12500}),
+                evaluation_metrics=eval_rep or {"summary": {"strict_block_recall": 0.90}},
+                known_limitations=["Isolated CI/test bundle built from trained artifacts"],
+                root_dir=root,
+                status_label="candidate",
+            )
+        mgr.register_candidate(cand_dir, actor="test_fixture")
+    return mgr
+
+
+@pytest.fixture()
+def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     db_file = tmp_path / "phase7f_api_test.db"
     reg_dir = tmp_path / "registry"
-    shutil.copytree(get_project_root() / "artifacts" / "registry" / "bundles", reg_dir / "bundles")
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_file.as_posix()}")
     monkeypatch.setenv("SCAM_GUARD_REGISTRY_DIR", str(reg_dir))
     get_settings.cache_clear()
     dispose_engines()
 
-    # Bootstrap & copy candidate registrations in isolated temp registry
-    from scam_guard.lifecycle.registry import ModelLifecycleManager
-
-    mgr = ModelLifecycleManager(registry_dir=reg_dir, root_dir=get_project_root())
-    mgr.ensure_initialized()
-    mgr.register_candidate(reg_dir / "bundles" / "v2.0.0-conservative-d", actor="test_fixture")
-    mgr.register_candidate(reg_dir / "bundles" / "v2.1.0-cost-e", actor="test_fixture")
+    _prepare_isolated_registry(reg_dir)
 
     from scam_guard.api.main import create_app
 
@@ -117,22 +185,16 @@ def test_lifecycle_endpoints_shadow_challenger_and_auth_enforcement(client) -> N
 def test_promoted_shadow_challenger_deactivates_self_shadow_and_persists_across_restart(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import shutil
     from scam_guard.api.main import create_app
-    from scam_guard.lifecycle.registry import ModelLifecycleManager
 
     db_file = tmp_path / "promo_sync.db"
     reg_dir = tmp_path / "promo_reg"
-    shutil.copytree(get_project_root() / "artifacts" / "registry" / "bundles", reg_dir / "bundles")
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_file.as_posix()}")
     monkeypatch.setenv("SCAM_GUARD_REGISTRY_DIR", str(reg_dir))
     get_settings.cache_clear()
     dispose_engines()
 
-    mgr = ModelLifecycleManager(registry_dir=reg_dir, root_dir=get_project_root())
-    mgr.ensure_initialized()
-    mgr.register_candidate(reg_dir / "bundles" / "v2.0.0-conservative-d", actor="test_sync")
-    mgr.register_candidate(reg_dir / "bundles" / "v2.1.0-cost-e", actor="test_sync")
+    _prepare_isolated_registry(reg_dir)
 
     admin_hdr = {"X-Admin-Key": os.getenv("ADMIN_API_KEY", "local-dev-admin-key")}
     app1 = create_app()

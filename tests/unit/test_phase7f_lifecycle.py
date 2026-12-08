@@ -125,7 +125,13 @@ def test_engine_promotion_clears_self_shadow_and_prevents_duplicate_inference(tm
 
     root = get_project_root()
     v1_dir = root / "artifacts" / "registry" / "bundles" / "v1.0.0"
+    if not (v1_dir / "manifest.json").exists():
+        mgr = ModelLifecycleManager(registry_dir=tmp_path / "reg_v1", root_dir=root)
+        mgr.ensure_initialized()
+        v1_dir = mgr.bundles_dir / "v1.0.0"
     v2_dir = root / "artifacts" / "registry" / "bundles" / "v2.1.0-cost-e"
+    if not (v2_dir / "manifest.json").exists():
+        v2_dir = _copy_test_bundle(tmp_path, "v2.1.0-cost-e", policy="E_cost_sensitive")
     b1 = load_validated_bundle(v1_dir)
     b2 = load_validated_bundle(v2_dir)
 

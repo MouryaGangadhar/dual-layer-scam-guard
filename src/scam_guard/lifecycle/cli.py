@@ -13,6 +13,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Model Registry & Champion-Challenger Lifecycle CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    sub.add_parser("init", help="Bootstrap immutable champion bundle v1.0.0 from trained artifacts.")
     sub.add_parser("list", help="List all registered models and active champion/challenger.")
     sub.add_parser("active", help="Display currently active champion model and policy.")
 
@@ -39,7 +40,9 @@ def main() -> None:
     args = parser.parse_args()
     mgr = ModelLifecycleManager()
 
-    if args.command == "list":
+    if args.command == "init":
+        print(json.dumps(mgr.ensure_initialized(), indent=2))
+    elif args.command == "list":
         print(json.dumps(mgr.list_models(), indent=2))
     elif args.command == "active":
         print(json.dumps(mgr.active_status(), indent=2))

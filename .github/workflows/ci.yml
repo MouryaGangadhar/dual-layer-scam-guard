@@ -28,5 +28,8 @@ jobs:
           python -m scam_guard.data.generate_data --rows 10000
           python -m scam_guard.training.run_pipeline
 
+      - name: Bootstrap model registry
+        run: python -m scam_guard.lifecycle.cli init
+
       - name: Run unit and integration test suite
         run: pytest tests/unit/ tests/integration/ -v
