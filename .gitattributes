@@ -1,0 +1,2 @@
+# Preserve exact file bytes for SHA-256 verified cloud inference bundle across Windows/Linux
+cloud_artifacts/** -text
