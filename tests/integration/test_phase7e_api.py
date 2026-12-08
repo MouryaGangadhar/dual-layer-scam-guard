@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
 from scam_guard.config import get_settings
-from scam_guard.monitoring.db import FeedbackRecord, PredictionLog, TransactionHistoryRecord, TransactionRecord, dispose_engines, get_session
+from scam_guard.monitoring.db import AccountStateRecord, FeedbackRecord, PredictionLog, TransactionHistoryRecord, TransactionRecord, dispose_engines, get_session
 
 
 @pytest.fixture()
@@ -142,13 +142,20 @@ def test_persistent_history_api_flow_and_out_of_order_rejection(client) -> None:
 
 
 def test_same_account_concurrent_requests_succeed_cleanly(client) -> None:
-    tc, _ = client
+    tc, db_file = client
+    db_url = f"sqlite:///{db_file.as_posix()}"
+    # Use equal timestamps so concurrent thread scheduling cannot trigger false late-event rejection
     p1 = _tx("TX_ACC_CONC_1", account_id="ACC_CONC", ts="2025-07-01T15:00:00Z")
-    p2 = _tx("TX_ACC_CONC_2", account_id="ACC_CONC", ts="2025-07-01T15:01:00Z")
+    p2 = _tx("TX_ACC_CONC_2", account_id="ACC_CONC", ts="2025-07-01T15:00:00Z")
     with ThreadPoolExecutor(max_workers=2) as pool:
         r1, r2 = list(pool.map(lambda p: tc.post("/v1/score", json=p), [p1, p2]))
     assert r1.status_code == 200
     assert r2.status_code == 200
+    with get_session(db_url) as s:
+        assert s.query(TransactionRecord).filter(TransactionRecord.account_id == "ACC_CONC").count() == 2
+        assert s.query(PredictionLog).filter(PredictionLog.account_id == "ACC_CONC").count() == 2
+        assert s.query(TransactionHistoryRecord).filter(TransactionHistoryRecord.account_id == "ACC_CONC").count() == 2
+        assert s.query(AccountStateRecord).filter(AccountStateRecord.account_id == "ACC_CONC").count() == 1
 
 
 def test_versioned_feedback_admin_policy_and_monitoring_endpoints(client) -> None:
