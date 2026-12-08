@@ -1,0 +1,23 @@
+fusion:
+  # Default overrides; if null, uses tuned thresholds saved in artifacts/feature_metadata.json
+  xgb_threshold_override: null
+  iso_threshold_override: null
+  # If XGB probability is between manual_review_floor and xgb_threshold AND iso is flagged -> MANUAL_REVIEW
+  # If XGB probability >= xgb_high_confidence -> HARD_BLOCK directly even without anomaly
+  xgb_manual_review_ratio: 0.70
+
+decisions:
+  # 4-Quadrant + risk-calibrated outcomes: APPROVE, STEP_UP_AUTH, MANUAL_REVIEW, HARD_BLOCK
+  high_xgb_high_iso: "HARD_BLOCK"
+  high_xgb_low_iso: "HARD_BLOCK"
+  low_xgb_high_iso: "STEP_UP_AUTH"
+  low_xgb_low_iso: "APPROVE"
+  borderline_xgb_high_iso: "MANUAL_REVIEW"
+
+business_costs:
+  # Relative cost units (e.g., INR / USD weighted operational cost) for threshold & hybrid evaluation
+  missed_fraud_cost: 500.0        # Fraud incorrectly approved (False Negative)
+  false_block_cost: 120.0         # Legitimate transaction incorrectly HARD_BLOCKed
+  manual_review_cost: 25.0        # Transaction sent to MANUAL_REVIEW
+  step_up_auth_cost: 5.0          # Friction cost for STEP_UP_AUTH
+  fraud_caught_saving: 0.0        # Baseline reference

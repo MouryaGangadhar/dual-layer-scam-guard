@@ -1,0 +1,43 @@
+drift:
+  min_window_rows: 50
+  max_window_rows: 500
+  min_new_rows_for_independent_window: 25
+  ks_alpha: 0.01
+  fdr_method: "benjamini_hochberg"
+  psi_threshold: 0.20
+  cohens_d_threshold: 0.25
+  categorical_shift_threshold: 0.10
+  tvd_threshold: 0.10
+  missingness_shift_threshold: 0.05
+  monitored_numeric_features:
+    - amount
+    - avg_amount_30d
+    - tx_count_10m
+    - tx_count_24h
+    - seconds_since_last_tx
+    - account_age_days
+  monitored_categorical_features:
+    - channel
+    - merchant_category
+    - ip_country
+
+thresholds:
+  # Feature drift share = fraction of monitored features showing statistically significant drift (after BH-FDR + effect size)
+  warning_drift_share: 0.15
+  critical_drift_share: 0.30
+  # Layer disagreement rate = fraction of window where Layer 1 missed (xgb_flagged=False) & Layer 2 flagged (iso_flagged=True)
+  warning_disagreement_rate: 0.06
+  critical_disagreement_rate: 0.12
+  warning_high_xgb_low_iso_rate: 0.15
+  min_confirmed_feedback_samples: 20
+  min_confirmed_fraud_positives: 5
+  feedback_maturity_hours: 24
+  min_verified_precision: 0.35
+  min_verified_recall: 0.45
+  sustained_drift_cycles_for_retrain: 3
+  alert_cooldown_minutes: 15
+
+monitoring:
+  reports_dir: "reports"
+  poll_seconds: 30
+  auto_retrain_enabled: false

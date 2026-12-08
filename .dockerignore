@@ -1,0 +1,47 @@
+# Git & IDE
+.git/
+.github/
+.gitignore
+.vscode/
+
+# Python virtual environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.cache/
+*.egg-info/
+*.log
+
+# Local environment secrets & SQLite databases
+.env
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Large raw, intermediate, and v2 generated datasets (never send to Docker build context)
+data/raw/
+data/synthetic_v2/
+data/processed/train.parquet
+data/processed/val.parquet
+
+# Non-runtime experiment artifacts & host registry state
+artifacts/benchmarks/
+artifacts/experiments/
+artifacts/registry/registry_state.json
+
+# Generated reports, docs, scripts & tests not required inside runtime images
+reports/*.html
+reports/*.json
+reports/phase7*/
+docs/
+scripts/
+tests/
+mlruns/
+mlartifacts/

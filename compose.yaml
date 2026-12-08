@@ -1,0 +1,117 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-scamguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scamguard}
+      POSTGRES_DB: ${POSTGRES_DB:-scamguard}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./docker/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-scamguard} -d ${POSTGRES_DB:-scamguard}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mlflow:
+    build:
+      context: docker
+      dockerfile: Dockerfile.mlflow
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${MLFLOW_HOST_PORT:-5000}:5000"
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri postgresql+psycopg2://${POSTGRES_USER:-scamguard}:${POSTGRES_PASSWORD:-scamguard}@postgres:5432/mlflow_db
+      --default-artifact-root /mlflow/artifacts
+    volumes:
+      - mlflow_artifacts:/mlflow/artifacts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    restart: unless-stopped
+    stop_grace_period: 15s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-scamguard}:${POSTGRES_PASSWORD:-scamguard}@postgres:5432/${POSTGRES_DB:-scamguard}
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      SCAM_GUARD_REGISTRY_DIR: /app/registry_state
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-CHANGE_ME_LOCAL_DEV_ADMIN_KEY}
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-http://127.0.0.1:8501,http://localhost:8501,http://127.0.0.1:18501,http://localhost:18501}
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-8000}:8000"
+    volumes:
+      - docker_registry:/app/registry_state
+      - docker_reports:/app/reports
+      - docker_mlruns:/app/.cache/mlruns
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  drift-worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker
+    restart: unless-stopped
+    stop_grace_period: 15s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-scamguard}:${POSTGRES_PASSWORD:-scamguard}@postgres:5432/${POSTGRES_DB:-scamguard}
+      MIN_DRIFT_WINDOW_ROWS: ${MIN_DRIFT_WINDOW_ROWS:-50}
+      DRIFT_POLL_SECONDS: ${DRIFT_POLL_SECONDS:-30}
+    volumes:
+      - docker_reports:/app/reports
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dashboard
+    restart: unless-stopped
+    stop_grace_period: 15s
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_BASE_URL: http://api:8000
+      SCAM_GUARD_REGISTRY_DIR: /app/registry_state
+    ports:
+      - "127.0.0.1:${DASHBOARD_HOST_PORT:-8501}:8501"
+    volumes:
+      - docker_registry:/app/registry_state:ro
+      - docker_reports:/app/reports:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
+volumes:
+  pg_data:
+  mlflow_artifacts:
+  docker_registry:
+  docker_reports:
+  docker_mlruns:

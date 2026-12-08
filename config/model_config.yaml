@@ -1,0 +1,54 @@
+project:
+  name: "Dual-Layer Scam & Drift Guard"
+  model_version: "v1.0.0"
+  random_state: 42
+
+data:
+  dataset_type: "synthetic_upi"  # Options: synthetic_upi | baf | paysim
+  raw_path: "data/raw/transactions.parquet"
+  reference_path: "data/reference/reference.parquet"
+  processed_dir: "data/processed"
+  n_rows: 50000
+  target_fraud_rate: 0.012
+
+split:
+  train_months: [0, 1, 2, 3, 4]
+  val_months: [5]
+  test_months: [6, 7]
+
+supervised:
+  target_fpr: 0.015  # Max 1.5% FPR on validation set for threshold tuning
+  calibration_method: "sigmoid"
+  xgboost:
+    n_estimators: 250
+    max_depth: 5
+    learning_rate: 0.06
+    subsample: 0.85
+    colsample_bytree: 0.85
+    min_child_weight: 5
+    reg_lambda: 2.0
+    eval_metric: "aucpr"
+    n_jobs: -1
+  random_forest:
+    n_estimators: 150
+    max_depth: 10
+    min_samples_leaf: 5
+    class_weight: "balanced_subsample"
+    n_jobs: -1
+  logistic_regression:
+    max_iter: 1000
+    class_weight: "balanced"
+    C: 1.0
+
+unsupervised:
+  pca_variance: 0.95
+  contamination: 0.015
+  n_estimators: 200
+  max_samples: "auto"
+  score_quantile_low: 0.05
+  score_quantile_high: 0.995
+  threshold_quantile: 0.98  # 98th percentile of legit validation normalized scores
+
+artifacts:
+  dir: "artifacts"
+  reports_dir: "reports"
