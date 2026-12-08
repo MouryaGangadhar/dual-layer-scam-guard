@@ -1,8 +1,13 @@
 # Dual-Layer Scam & Drift Guard
 
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://dual-layer-scam-guard.streamlit.app/)
+[![CI](https://github.com/MouryaGangadhar/dual-layer-scam-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/MouryaGangadhar/dual-layer-scam-guard/actions/workflows/ci.yml)
+
+**Live Demo:** https://dual-layer-scam-guard.streamlit.app/ *(Free ₹0 Streamlit Community Cloud deployment — standalone read-only `v1.0.0` inference & TreeSHAP explorer; see [Cloud vs. Full-Stack Scope](#streamlit-community-cloud-deployment-free-0-standalone-demo))*
+
 An explainable, hybrid machine learning platform for real-time financial fraud detection, combining calibrated supervised classification, unsupervised behavioral anomaly detection, cost-sensitive fusion policies, local TreeSHAP attribution, strict input validation, atomic persistence, champion–challenger lifecycle management, and evidence-based 7-state drift monitoring.
 
-> **Portfolio & Scope Notice:** This is a locally runnable ML engineering portfolio demonstration, **not** a production banking system. Evaluated datasets include synthetic UPI streams (Phase 1–6 and Phase 7C causal v2) and public benchmarks (PaySim and Feedzai Bank Account Fraud `Base.csv`). Strong metrics on synthetic/benchmark cohorts do **not** guarantee real-world production fraud capture; `Total Intervened Recall` includes challenge/review flags (`STEP_UP_AUTH` / `MANUAL_REVIEW`), and business costs reflect assumed simulation weights.
+> **Portfolio & Scope Notice:** This is an ML engineering portfolio demonstration, **not** a production banking system. Evaluated datasets include synthetic UPI streams (Phase 1–6 and Phase 7C causal v2) and public benchmarks (PaySim and Feedzai Bank Account Fraud `Base.csv`). Strong metrics on synthetic/benchmark cohorts do **not** guarantee real-world production fraud capture; `Total Intervened Recall` includes challenge/review flags (`STEP_UP_AUTH` / `MANUAL_REVIEW`), and business costs reflect assumed simulation weights. The public cloud demo at `dual-layer-scam-guard.streamlit.app` runs standalone in-process scoring only and omits database persistence, drift monitoring, MLflow, and admin operations available in the full local/Docker Compose stack.
 
 ---
 
@@ -151,12 +156,12 @@ docker compose up -d --build
 
 ### Streamlit Community Cloud Deployment (Free ₹0 Standalone Demo)
 
-A lightweight, read-only portfolio demonstration ([`streamlit_app.py`](streamlit_app.py)) is packaged separately from the full FastAPI + PostgreSQL + MLflow + Docker stack so recruiters can test live fraud scoring and TreeSHAP explanations with zero infrastructure cost:
+A lightweight, read-only portfolio demonstration ([`streamlit_app.py`](streamlit_app.py)) is deployed publicly at **https://dual-layer-scam-guard.streamlit.app/** (`₹0` hosting cost) so reviewers can test live fraud scoring and TreeSHAP explanations directly in a browser without spinning up backend infrastructure:
 
-- **Entry point:** `streamlit_app.py`
+- **Live URL:** https://dual-layer-scam-guard.streamlit.app/
+- **Entry point:** `streamlit_app.py` (uses [`requirements.txt`](requirements.txt) and [`.streamlit/config.toml`](.streamlit/config.toml))
 - **Dependencies:** [`requirements.txt`](requirements.txt) (minimal inference-only subset: `streamlit`, `numpy`, `pandas`, `scikit-learn==1.6.1`, `xgboost`, `shap`, `scipy`, `joblib`, `pyyaml`, `pydantic`, `pydantic-settings`, `sqlalchemy`; omits FastAPI, Uvicorn, PostgreSQL driver, MLflow, Evidently, and dev tools)
-- **Frozen inference bundle:** [`cloud_artifacts/v1.0.0/`](cloud_artifacts/v1.0.0/) (`2.81 MiB` total across `manifest.json`, `xgb_raw.joblib`, `xgb_calibrated.joblib`, `anomaly_pipeline.joblib`, and `evaluation_report.json` — SHA-256 verified via `load_validated_bundle` and cached with `@st.cache_resource(max_entries=1)`)
-- **Theme:** [`.streamlit/config.toml`](.streamlit/config.toml)
+- **Frozen inference bundle:** [`cloud_artifacts/v1.0.0/`](cloud_artifacts/v1.0.0/) (`2.81 MiB` total across `manifest.json`, `xgb_raw.joblib`, `xgb_calibrated.joblib`, `anomaly_pipeline.joblib`, and `evaluation_report.json` — SHA-256 verified via `load_validated_bundle`, cached with `@st.cache_resource(max_entries=1)`, and byte-preserved across Windows/Linux via [`.gitattributes`](.gitattributes) `cloud_artifacts/** -text`)
 - **Local standalone check:**
   ```powershell
   streamlit run streamlit_app.py
@@ -166,7 +171,18 @@ A lightweight, read-only portfolio demonstration ([`streamlit_app.py`](streamlit
   - **Branch:** `main`
   - **Main file path:** `streamlit_app.py`
   - **Python version:** `3.12`
-- **Scope notice:** The hosted cloud app runs in-process inference only (`v1.0.0`, `Policy C_original_four_quadrant:v1.0`); database persistence, drift monitoring, MLflow tracking, and `/v1/admin/*` endpoints are omitted and not simulated.
+
+#### Public Cloud Demo vs. Full Local / Docker Compose Stack
+
+| Capability | Public Cloud Demo (`streamlit_app.py`) | Full Stack (Local / `compose.yaml`) |
+|---|---|---|
+| Dual-layer scoring + Policy C + TreeSHAP | Active (in-process `v1.0.0`) | Active (FastAPI `--workers 1`) |
+| Strict Pydantic validation & unseen categories | Active (UI error banner) | Active (HTTP `422`) |
+| Persistent transaction storage & idempotency | **Not included** (transient memory only) | Active (PostgreSQL / SQLite WAL) |
+| Continuous 7-state drift monitoring & alerts | **Not included** (never fabricated) | Active (BH-FDR + drift worker) |
+| MLflow experiment & bundle tracking | **Not included** | Active (MLflow server + PostgreSQL) |
+| Champion–challenger promote / rollback API | **Disabled** (public read-only) | Active (`X-Admin-Key` protected) |
+| Acceptance & incident record | See [`docs/final_deployment_acceptance.md`](docs/final_deployment_acceptance.md) | See [`docs/phase_a_monitoring_acceptance.md`](docs/phase_a_monitoring_acceptance.md) |
 
 ---
 
@@ -193,6 +209,7 @@ A lightweight, read-only portfolio demonstration ([`streamlit_app.py`](streamlit
 dual-layer-scam-guard/
 ├── .dockerignore                # Excludes .venv, *.db*, raw/v2 data, host registry state & test/doc files
 ├── .env.example                 # Template configuration (no secrets)
+├── .gitattributes               # Preserves exact CRLF/binary bytes for cloud_artifacts/** SHA-256 checks
 ├── .github/                     # CI / GitHub configuration
 ├── .gitignore                   # Excludes .venv, .cache, *.db, raw/processed/v2 datasets, artifacts
 ├── .streamlit/config.toml         # Light analytical theme for standalone Streamlit Cloud demo
@@ -235,7 +252,7 @@ Before pushing from the repository root (`dual-layer-scam-guard/`):
 - Always initialize and commit strictly inside the project root directory (never a parent directory; see [`docs/github_readiness_review.md`](docs/github_readiness_review.md)).
 
 ### Documentation Index
-- **Acceptance & Governance:** [`docs/phase_a_monitoring_acceptance.md`](docs/phase_a_monitoring_acceptance.md) | [`docs/deferred_engineering_backlog.md`](docs/deferred_engineering_backlog.md) | [`docs/github_readiness_review.md`](docs/github_readiness_review.md)
+- **Acceptance & Governance:** [`docs/final_deployment_acceptance.md`](docs/final_deployment_acceptance.md) | [`docs/phase_a_monitoring_acceptance.md`](docs/phase_a_monitoring_acceptance.md) | [`docs/deferred_engineering_backlog.md`](docs/deferred_engineering_backlog.md) | [`docs/github_readiness_review.md`](docs/github_readiness_review.md)
 - **Evaluation & Audits:** [`docs/final_evaluation.md`](docs/final_evaluation.md) | [`docs/final_acceptance_report.md`](docs/final_acceptance_report.md) | [`docs/data_leakage_audit.md`](docs/data_leakage_audit.md) | [`docs/implementation_audit.md`](docs/implementation_audit.md)
 - **Architecture & Operations:** [`docs/persistence_architecture.md`](docs/persistence_architecture.md) | [`docs/drift_monitoring_policy.md`](docs/drift_monitoring_policy.md) | [`docs/model_lifecycle.md`](docs/model_lifecycle.md) | [`docs/deployment_guide.md`](docs/deployment_guide.md) | [`docs/security_and_limitations.md`](docs/security_and_limitations.md)
 - **Interview Prep:** [`docs/interview_preparation.md`](docs/interview_preparation.md)
