@@ -149,6 +149,25 @@ docker compose up -d --build
 - **MLflow PostgreSQL driver:** `docker/Dockerfile.mlflow` installs `psycopg2-binary` on top of `ghcr.io/mlflow/mlflow:v2.19.0` so MLflow connects to PostgreSQL (`mlflow_db`) cleanly.
 - **Database persistence check:** `docker compose restart api` preserves scored rows inside the `pg_data` PostgreSQL volume (`/v1/predictions/{transaction_id}` continues returning persisted records once `api` returns to `healthy`).
 
+### Streamlit Community Cloud Deployment (Free ₹0 Standalone Demo)
+
+A lightweight, read-only portfolio demonstration ([`streamlit_app.py`](streamlit_app.py)) is packaged separately from the full FastAPI + PostgreSQL + MLflow + Docker stack so recruiters can test live fraud scoring and TreeSHAP explanations with zero infrastructure cost:
+
+- **Entry point:** `streamlit_app.py`
+- **Dependencies:** [`requirements.txt`](requirements.txt) (minimal inference-only subset: `streamlit`, `numpy`, `pandas`, `scikit-learn==1.6.1`, `xgboost`, `shap`, `scipy`, `joblib`, `pyyaml`, `pydantic`, `pydantic-settings`, `sqlalchemy`; omits FastAPI, Uvicorn, PostgreSQL driver, MLflow, Evidently, and dev tools)
+- **Frozen inference bundle:** [`cloud_artifacts/v1.0.0/`](cloud_artifacts/v1.0.0/) (`2.81 MiB` total across `manifest.json`, `xgb_raw.joblib`, `xgb_calibrated.joblib`, `anomaly_pipeline.joblib`, and `evaluation_report.json` — SHA-256 verified via `load_validated_bundle` and cached with `@st.cache_resource(max_entries=1)`)
+- **Theme:** [`.streamlit/config.toml`](.streamlit/config.toml)
+- **Local standalone check:**
+  ```powershell
+  streamlit run streamlit_app.py
+  ```
+- **Streamlit Community Cloud settings (`share.streamlit.io`):**
+  - **Repository:** `MouryaGangadhar/dual-layer-scam-guard`
+  - **Branch:** `main`
+  - **Main file path:** `streamlit_app.py`
+  - **Python version:** `3.12`
+- **Scope notice:** The hosted cloud app runs in-process inference only (`v1.0.0`, `Policy C_original_four_quadrant:v1.0`); database persistence, drift monitoring, MLflow tracking, and `/v1/admin/*` endpoints are omitted and not simulated.
+
 ---
 
 ## 5. API & Dashboard Usage
@@ -176,20 +195,24 @@ dual-layer-scam-guard/
 ├── .env.example                 # Template configuration (no secrets)
 ├── .github/                     # CI / GitHub configuration
 ├── .gitignore                   # Excludes .venv, .cache, *.db, raw/processed/v2 datasets, artifacts
+├── .streamlit/config.toml         # Light analytical theme for standalone Streamlit Cloud demo
 ├── compose.yaml                 # Hardened multi-service Docker Compose specification
 ├── Makefile                     # Developer automation targets
-├── pyproject.toml               # Dependencies, pytest configuration, CLI entrypoints
 ├── README.md                    # Portfolio overview, architecture, metrics & usage
-├── artifacts/                   # Champion v1.0.0 models, evaluation_report.json, registry bundles
+├── artifacts/                   # Full local/Docker champion v1.0.0 models, evaluation_report.json & registry
+├── cloud_artifacts/v1.0.0/      # Minimal SHA-256 verified v1.0.0 bundle (2.81 MiB) for Streamlit Cloud
 ├── config/                      # model_config.yaml, drift_config.yaml, thresholds.yaml
-├── dashboard/app.py             # 6-tab Streamlit Operations Console
+├── dashboard/app.py             # 6-tab Streamlit Operations Console (backed by FastAPI)
 ├── data/                        # Raw/processed/v2 datasets, reference baseline, SQLite DBs
 ├── docker/                      # Dockerfiles (API, dashboard, worker, MLflow) & init_db.sql
 ├── docs/                        # Detailed audits, Phase A acceptance, backlog, interview & GitHub prep
+├── pyproject.toml               # Dependencies, pytest configuration, Ruff lint baseline & CLI entrypoints
 ├── reports/                     # Phase 7A-7F JSONs, plots & Evidently HTML reports
+├── requirements.txt             # Minimal Streamlit Community Cloud runtime dependencies
 ├── scripts/                     # Integrity, audit, benchmark & bundle packaging scripts
 ├── simulator/replay.py          # CLI traffic replay client
 ├── src/scam_guard/              # Core application package (api, data, decision, features, inference, lifecycle, monitoring, training)
+├── streamlit_app.py             # Standalone ₹0 Streamlit Community Cloud demo entrypoint
 └── tests/                       # 95 unit tests + 29 integration tests (124 total)
 ```
 

@@ -1,0 +1,14 @@
+# Minimal runtime dependencies for Streamlit Community Cloud deployment (streamlit_app.py)
+# Excludes FastAPI, Uvicorn, PostgreSQL driver, MLflow, Evidently, and dev/test tools.
+streamlit>=1.57,<2.0
+numpy>=1.26,<2.2
+pandas>=2.2,<2.3
+scikit-learn==1.6.1
+xgboost>=2.0,<4.0
+shap>=0.45,<1.0
+scipy>=1.12
+joblib>=1.4
+pyyaml>=6.0
+pydantic>=2.7
+pydantic-settings>=2.2
+sqlalchemy>=2.0
